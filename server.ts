@@ -1,15 +1,84 @@
 import express from 'express';
 import type { Request, Response } from 'express';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, Type } from '@google/genai';
+import type { ContentListUnion, GenerateContentConfig } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+for (const envFile of ['.env.local', '.env']) {
+  const envPath = path.join(__dirname, envFile);
+  if (existsSync(envPath)) {
+    try {
+      process.loadEnvFile(envPath);
+    } catch (err) {
+      console.warn(`Warning: could not load ${envFile}:`, err instanceof Error ? err.message : err);
+    }
+  }
+}
+
 const PORT = Number(process.env.PORT || 3000);
-const HOST = '0.0.0.0';
-const GEMINI_MODEL = 'gemini-4-hydrogen';
+const HOST = process.env.HOST?.trim();
+const DISPLAY_HOST = !HOST || HOST === '0.0.0.0' || HOST === '::' ? 'localhost' : HOST;
+const PRIMARY_MODEL = process.env.GEMINI_MODEL?.trim() || 'gemini-4-hydrogen';
+const MODEL_CANDIDATES = Array.from(
+  new Set([PRIMARY_MODEL, 'gemini-3.5-flash', 'gemini-3.5-flash-lite'])
+);
+
+function isTransientOrModelError(message: string): boolean {
+  const lower = message.toLowerCase();
+  return (
+    lower.includes('503') ||
+    lower.includes('504') ||
+    lower.includes('unavailable') ||
+    lower.includes('high demand') ||
+    lower.includes('overloaded') ||
+    lower.includes('deadline') ||
+    lower.includes('timed out') ||
+    lower.includes('429') ||
+    lower.includes('resource_exhausted') ||
+    lower.includes('not found') ||
+    lower.includes('404')
+  );
+}
+
+function extractGeminiError(err: unknown, fallbackMessage: string): { status: number; message: string } {
+  const raw = err instanceof Error ? err.message : fallbackMessage;
+  try {
+    const parsed = JSON.parse(raw) as { error?: { code?: number; message?: string } };
+    if (parsed?.error?.message) {
+      const code = Number(parsed.error.code);
+      const status = Number.isInteger(code) && code >= 400 && code < 600 ? code : 500;
+      return { status, message: parsed.error.message };
+    }
+  } catch {
+    /* raw error is plain text */
+  }
+  return { status: 500, message: raw };
+}
+
+async function generateWithFallback(
+  ai: GoogleGenAI,
+  params: { contents: ContentListUnion; config?: GenerateContentConfig }
+) {
+  let lastError: unknown;
+  for (const model of MODEL_CANDIDATES) {
+    try {
+      return await ai.models.generateContent({ model, ...params });
+    } catch (err) {
+      lastError = err;
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!isTransientOrModelError(msg)) {
+        throw err;
+      }
+      console.warn(`[Gemini] Model "${model}" unavailable, trying fallback...`);
+    }
+  }
+  throw lastError;
+}
 
 const VALID_CATEGORIES = [
   'Food', 'Transport', 'Shopping', 'Entertainment', 'Health',
@@ -21,12 +90,17 @@ const VALID_PAYMENT_METHODS = [
   'Cash', 'UPI', 'Credit Card', 'Debit Card', 'Net Banking', 'Wallet', 'Other',
 ] as const;
 
+function resolveApiKey(overrideKey?: string): string {
+  return (process.env.GEMINI_API_KEY || overrideKey || '').trim();
+}
+
 function getGeminiClient(overrideKey?: string): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY || overrideKey || '';
+  const apiKey = resolveApiKey(overrideKey);
   if (!apiKey) return null;
   return new GoogleGenAI({
     apiKey,
     httpOptions: {
+      timeout: 25000,
       headers: {
         'User-Agent': 'aistudio-build',
       },
@@ -40,7 +114,76 @@ async function startServer() {
 
   // Health & AI configuration status
   app.get('/api/ai/status', (_req: Request, res: Response) => {
-    res.json({ configured: Boolean(process.env.GEMINI_API_KEY) });
+    res.json({ configured: Boolean(resolveApiKey()) });
+  });
+
+  // Server-side multi-turn Gemini chat route
+  app.post('/api/ai/chat', async (req: Request, res: Response) => {
+    const body = req.body as {
+      messages?: Array<{ role?: string; content?: string }>;
+      systemInstruction?: string;
+      apiKey?: string;
+    };
+
+    const ai = getGeminiClient(body.apiKey);
+    if (!ai) {
+      res.status(400).json({ error: 'NO_API_KEY' });
+      return;
+    }
+
+    if (!Array.isArray(body.messages) || body.messages.length === 0) {
+      res.status(400).json({ error: 'Messages array is required.' });
+      return;
+    }
+
+    const sanitized = body.messages
+      .filter(
+        (m): m is { role: 'user' | 'model'; content: string } =>
+          Boolean(
+            m &&
+              (m.role === 'user' || m.role === 'model') &&
+              typeof m.content === 'string' &&
+              m.content.trim().length > 0
+          )
+      )
+      .map((m) => ({ role: m.role, content: m.content.trim() }));
+
+    // Gemini conversation history must begin with a user turn
+    const firstUserIdx = sanitized.findIndex((m) => m.role === 'user');
+    if (firstUserIdx === -1) {
+      res.status(400).json({ error: 'At least one user message is required.' });
+      return;
+    }
+
+    const conversation = sanitized.slice(firstUserIdx).slice(-20);
+    const merged: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
+    for (const msg of conversation) {
+      const prev = merged[merged.length - 1];
+      if (prev && prev.role === msg.role) {
+        prev.parts[0].text = `${prev.parts[0].text}\n\n${msg.content}`;
+      } else {
+        merged.push({ role: msg.role, parts: [{ text: msg.content }] });
+      }
+    }
+
+    if (merged.length === 0 || merged[merged.length - 1].role !== 'user') {
+      res.status(400).json({ error: 'The latest message must be from the user.' });
+      return;
+    }
+
+    try {
+      const response = await generateWithFallback(ai, {
+        contents: merged,
+        ...(body.systemInstruction?.trim()
+          ? { config: { systemInstruction: body.systemInstruction.trim() } }
+          : {}),
+      });
+      res.json({ text: response.text ?? '' });
+    } catch (err) {
+      const { status, message } = extractGeminiError(err, 'Failed to generate AI chat response');
+      console.error('[/api/ai/chat] Gemini error:', message);
+      res.status(status).json({ error: message });
+    }
   });
 
   // Server-side Gemini text/JSON proxy route
@@ -75,15 +218,14 @@ async function startServer() {
         config.responseMimeType = 'application/json';
       }
 
-      const response = await ai.models.generateContent({
-        model: GEMINI_MODEL,
+      const response = await generateWithFallback(ai, {
         contents: body.prompt,
         ...(Object.keys(config).length > 0 ? { config } : {}),
       });
       res.json({ text: response.text ?? '' });
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to generate AI response';
-      res.status(500).json({ error: message });
+      const { status, message } = extractGeminiError(err, 'Failed to generate AI response');
+      res.status(status).json({ error: message });
     }
   });
 
@@ -142,8 +284,7 @@ async function startServer() {
           : 'Extract the total transaction details from this receipt image.',
       });
 
-      const response = await ai.models.generateContent({
-        model: GEMINI_MODEL,
+      const response = await generateWithFallback(ai, {
         contents: { parts },
         config: {
           systemInstruction: instruction,
@@ -218,8 +359,8 @@ async function startServer() {
         },
       });
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to parse transaction';
-      res.status(500).json({ error: message });
+      const { status, message } = extractGeminiError(err, 'Failed to parse transaction');
+      res.status(status).json({ error: message });
     }
   });
 
@@ -238,8 +379,21 @@ async function startServer() {
     app.use(vite.middlewares);
   }
 
-  app.listen(PORT, HOST, () => {
-    console.log(`Server running at http://${HOST}:${PORT}`);
+  const onListening = () => {
+    console.log(`Server running at http://${DISPLAY_HOST}:${PORT}`);
+  };
+
+  const server = HOST
+    ? app.listen(PORT, HOST, onListening)
+    : app.listen(PORT, onListening);
+
+  server.on('error', (err: NodeJS.ErrnoException) => {
+    if (err.code === 'EADDRINUSE') {
+      console.error(`Port ${PORT} is already in use. Stop the existing process or set PORT to another port.`);
+    } else {
+      console.error('Server error:', err);
+    }
+    process.exit(1);
   });
 }
 
