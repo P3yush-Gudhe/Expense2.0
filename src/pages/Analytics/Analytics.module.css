@@ -1,0 +1,44 @@
+.page { display: flex; flex-direction: column; gap: var(--spacing-4); max-width: 1200px; margin: 0 auto; }
+
+.header { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 16px; }
+.title { font-size: 28px; letter-spacing: -0.02em; }
+
+.filterTabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.tab { padding: 7px 14px; border-radius: var(--radius-full); font-size: 13px; font-weight: 500; color: var(--text-secondary); border: 1px solid var(--border-color); background: var(--surface-color); transition: all 0.2s; }
+.tab:hover { color: var(--text-primary); }
+.tabActive { background: var(--text-primary); color: var(--bg-color); border-color: transparent; }
+
+.glassCard { background: var(--card-color); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); border: 1px solid var(--card-border); border-radius: var(--radius-xl); box-shadow: var(--shadow-md); }
+
+.summaryRow { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--spacing-3); }
+.statCard { padding: 20px 24px; display: flex; flex-direction: column; gap: 6px; }
+.statLabel { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
+.statValue { font-size: 22px; font-weight: 700; }
+.income { color: var(--accent-green-strong); }
+.expense { color: var(--accent-pink-strong); }
+
+.chartsGrid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-3); }
+.wide { grid-column: span 2; }
+
+.chartCard { padding: var(--spacing-3) var(--spacing-4); }
+.chartCard h3 { font-size: 16px; font-weight: 600; margin-bottom: var(--spacing-3); }
+
+.tooltip { background: var(--bg-color); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 10px 14px; font-size: 13px; }
+.tooltipLabel { font-weight: 600; margin-bottom: 6px; color: var(--text-primary); }
+
+.noData { display: flex; align-items: center; justify-content: center; height: 260px; color: var(--text-secondary); font-size: 14px; }
+
+.categoryRanking { display: flex; flex-direction: column; gap: 14px; }
+.rankRow { display: flex; align-items: center; gap: 12px; }
+.rankNum { width: 24px; font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.rankCat { width: 100px; font-size: 14px; font-weight: 500; white-space: nowrap; flex-shrink: 0; }
+.rankBar { flex: 1; height: 8px; background: var(--border-color); border-radius: var(--radius-full); overflow: hidden; }
+.rankFill { height: 100%; border-radius: var(--radius-full); transition: width 0.8s ease; }
+.rankAmt { font-size: 13px; font-weight: 600; white-space: nowrap; min-width: 80px; text-align: right; }
+.rankPct { font-size: 12px; color: var(--text-secondary); min-width: 36px; text-align: right; }
+
+@media (max-width: 768px) {
+  .chartsGrid { grid-template-columns: 1fr; }
+  .wide { grid-column: span 1; }
+  .summaryRow { grid-template-columns: 1fr; }
+}

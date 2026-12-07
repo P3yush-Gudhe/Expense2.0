@@ -1,0 +1,117 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 16px;
+}
+
+.modal {
+  width: 100%;
+  max-width: 460px;
+  background: var(--bg-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xl);
+  padding: var(--spacing-4);
+  box-shadow: var(--shadow-lg);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--spacing-4);
+}
+
+.header h2 { font-size: 20px; }
+
+.closeBtn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-color);
+  color: var(--text-secondary);
+}
+.closeBtn:hover { background: rgba(239,68,68,0.1); color: #ef4444; }
+
+.form { display: flex; flex-direction: column; gap: var(--spacing-3); }
+
+.typeSelector {
+  display: flex;
+  gap: 6px;
+  background: var(--surface-color);
+  padding: 4px;
+  border-radius: var(--radius-lg);
+}
+
+.typeBtn {
+  flex: 1;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text-secondary);
+  transition: all 0.2s;
+}
+
+.expenseActive { background: var(--accent-pink-strong); color: white; box-shadow: 0 4px 12px rgba(236,72,153,0.3); }
+.incomeActive  { background: var(--accent-green-strong); color: white; box-shadow: 0 4px 12px rgba(16,185,129,0.3); }
+
+.inputGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inputGroup label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.inputGroup input,
+.inputGroup select {
+  width: 100%;
+}
+
+.hint {
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.error {
+  font-size: 12px;
+  color: #ef4444;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spacing-3);
+}
+
+.submitBtn {
+  margin-top: 8px;
+  width: 100%;
+  padding: 14px;
+  border-radius: var(--radius-full);
+  background: var(--text-primary);
+  color: var(--bg-color);
+  font-weight: 600;
+  font-size: 15px;
+  transition: all 0.2s;
+}
+
+.submitBtn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+.submitBtn:disabled { opacity: 0.6; cursor: not-allowed; }

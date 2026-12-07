@@ -1,0 +1,45 @@
+.container {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 9999;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--shadow-lg);
+  min-width: 280px;
+  max-width: 380px;
+}
+
+.success { background: rgba(16, 185, 129, 0.15); color: var(--accent-green-strong); }
+.error   { background: rgba(239, 68, 68, 0.15);  color: #ef4444; }
+.warning { background: rgba(245, 158, 11, 0.15); color: #f59e0b; }
+.info    { background: var(--card-color); color: var(--text-primary); }
+
+.icon { flex-shrink: 0; }
+
+.message {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 500;
+  color: inherit;
+}
+
+.close {
+  flex-shrink: 0;
+  opacity: 0.6;
+  color: inherit;
+}
+
+.close:hover { opacity: 1; }

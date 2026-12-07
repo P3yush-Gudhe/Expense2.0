@@ -1,0 +1,63 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.45);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+}
+
+.dialog {
+  background: var(--bg-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xl);
+  padding: 32px;
+  max-width: 380px;
+  width: 100%;
+  text-align: center;
+  box-shadow: var(--shadow-lg);
+}
+
+.iconWrapper {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 20px;
+}
+
+.warn { background: rgba(245,158,11,0.15); color: #f59e0b; }
+.danger { background: rgba(239,68,68,0.15); color: #ef4444; }
+
+.title { font-size: 18px; margin-bottom: 8px; }
+.message { color: var(--text-secondary); font-size: 14px; line-height: 1.5; margin-bottom: 24px; }
+
+.actions { display: flex; gap: 12px; }
+
+.cancelBtn {
+  flex: 1;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-color);
+  border: 1px solid var(--border-color);
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.cancelBtn:hover { background: var(--card-color); }
+
+.confirmBtn {
+  flex: 1;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--text-primary);
+  color: var(--bg-color);
+  font-weight: 600;
+}
+
+.dangerBtn { background: #ef4444; color: white; }
+.dangerBtn:hover { background: #dc2626; }
