@@ -36,7 +36,7 @@ function formatChatError(rawError: string): string {
     return 'Gemini is temporarily experiencing high demand. Please try again in a moment.';
   }
   if (lower.includes('api key') || lower.includes('permission') || lower.includes('401') || lower.includes('403')) {
-    return 'The configured Gemini API key was rejected. Please check GEMINI_API_KEY in your .env file.';
+    return 'The configured AI API key was rejected. Please check your API key in the .env file.';
   }
   return `API Error: ${rawError || 'Unknown error'}`;
 }
